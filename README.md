@@ -18,7 +18,9 @@ cropped or AI-generated images cannot carry a valid proof.
 | Camera web app and check page | done, tested end to end in Chromium |
 | Attack tests (`test/attacks.test.mjs`) | 17 of 17 pass |
 | Server time-stamp (proves a photo existed by a given time, so it cannot be back-dated) | next |
-| Hardware attestation in a native app (Android Key Attestation, Apple App Attest) | next |
+| Android app (`android/`): CameraX capture, key in Android Keystore (StrongBox where available), attestation chain in each proof | done; built and tested in CI on an Android 14 emulator |
+| Checking attestation chains against Google's root (level 3) | next |
+| iPhone app (Apple App Attest) | later |
 | Content Credentials (C2PA) output, and accepting C2PA photos from phones that already sign | next |
 | Feed, accounts, business checking service | later |
 
@@ -36,6 +38,18 @@ claims more.
 At level 1 a determined person could sign a picture of a screen, or feed a fake camera stream, and
 could set the device clock. Levels 2 and 3 close those gaps. A valid proof never shows that the scene
 itself is true: a real photo of a staged scene is still a real photo.
+
+## Android
+
+`android/` is a native app built with Gradle. Every push runs `.github/workflows/ci.yml`:
+
+1. JVM unit tests, including a proof signed in Kotlin that the JavaScript checker must accept, and a tampered copy it must reject.
+2. A debug APK, kept as a download on the run (`provena-debug-apk`).
+3. A test on an Android 14 emulator that signs with a real Android Keystore key; the proof (with its 3-certificate
+   attestation chain) is pulled off the emulator and must pass the same JavaScript checker.
+
+Proofs from the Android app use the same `provena/0.1` format, so the web check page verifies them. The attestation
+chain rides along as an extra `attestation` field; checking it against Google's root is the next step (level 3).
 
 ## Proof format (`provena/0.1`)
 
