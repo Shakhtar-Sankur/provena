@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RFC 3161 time-stamps are served over plain HTTP by design: the token is signed, so transport security is not needed. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">timestamp.digicert.com</domain>
+    </domain-config>
+</network-security-config>

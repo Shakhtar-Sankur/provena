@@ -3,6 +3,8 @@
     <string name="ready">Ready. Every photo is sealed the moment you take it.</string>
     <string name="sealing">Sealing…</string>
     <string name="sealed">Sealed with a key held in %1$s. Share the photo and its proof.</string>
+    <string name="stamped">Time-stamped by an independent authority (level 2).</string>
+    <string name="not_stamped">No time-stamp: offline (level 1 only).</string>
     <string name="failed">Could not seal: %1$s</string>
     <string name="camera_denied">Camera access is needed to take sealed photos.</string>
     <string name="take">Take photo</string>

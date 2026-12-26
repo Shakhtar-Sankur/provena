@@ -45,6 +45,8 @@ jobs:
           if node tools/verify-proof.mjs tampered.bin android/app/build/provena-vector/proof.json; then
             echo "a tampered photo was accepted"; exit 1
           fi
+          # level 2: a proof time-stamped live by DigiCert from the JVM test
+          node tools/verify-proof.mjs android/app/build/provena-vector-ts/photo.bin android/app/build/provena-vector-ts/proof.json --require-level 2
       - uses: actions/upload-artifact@v4
         with:
           name: provena-debug-apk
@@ -84,4 +86,4 @@ jobs:
             gradle --no-daemon connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
             adb exec-out run-as io.github.shakhtarsankur.provena cat files/e2e-photo.bin > ../e2e-photo.bin
             adb exec-out run-as io.github.shakhtarsankur.provena cat files/e2e-proof.json > ../e2e-proof.json
-            node ../tools/verify-proof.mjs ../e2e-photo.bin ../e2e-proof.json
+            node ../tools/verify-proof.mjs ../e2e-photo.bin ../e2e-proof.json --require-level 2

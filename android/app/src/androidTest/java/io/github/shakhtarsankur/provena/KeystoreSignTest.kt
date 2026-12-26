@@ -22,8 +22,11 @@ class KeystoreSignTest {
         assertTrue("an attestation chain must be present", key.attestation.isNotEmpty())
         val changed = photo.copyOf().also { it[0] = 1 }
         assertFalse(Proof.verify(changed, s.claim, s.signature, key.publicKey, sha))
+        // Level 2: a live time-stamp from DigiCert over the signature
+        val token = TimeStamp.fetch(java.util.Base64.getUrlDecoder().decode(s.signature))
+        assertTrue("the emulator must reach the time-stamping authority", token != null)
         // left for the CI job to pull and check with the JavaScript verifier
         File(ctx.filesDir, "e2e-photo.bin").writeBytes(photo)
-        File(ctx.filesDir, "e2e-proof.json").writeText(s.json)
+        File(ctx.filesDir, "e2e-proof.json").writeText(TimeStamp.withTimestamp(s.json, token!!))
     }
 }

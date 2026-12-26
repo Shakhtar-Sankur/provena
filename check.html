@@ -29,7 +29,7 @@
   <details class="about">
     <summary>What a valid result means</summary>
     <p>The photo is byte-for-byte what the device sealed, at the time and area it states.
-    It does not by itself prove the scene is real, or that the device was a real camera.</p>
+    Level 2 adds an independent time-stamp, so it cannot be back-dated. Level 3 adds proof from the phone&rsquo;s own secure hardware, signed up to Google, that the Provena app on a locked phone held the key. No level proves the scene itself is true.</p>
   </details>
 </main>
 
@@ -39,7 +39,7 @@
 </nav>
 
 <script type="module">
-import { verifyPhoto } from './src/provena.js';
+import { checkLevels } from './src/levels.js';
 const $ = id => document.getElementById(id);
 const ready = () => { $('go').disabled = !($('photo').files.length && $('proof').files.length); };
 $('photo').onchange = ready; $('proof').onchange = ready;
@@ -51,7 +51,8 @@ $('go').onclick = async () => {
   try { proof = JSON.parse(await $('proof').files[0].text()); }
   catch { res.className = 'status bad'; res.textContent = 'The proof file is not valid JSON.'; return; }
   const bytes = new Uint8Array(await $('photo').files[0].arrayBuffer());
-  const r = await verifyPhoto(bytes, proof);
+  const L = await checkLevels(bytes, proof);
+  const r = L.level1;
   res.className = 'status ' + (r.valid ? 'good' : 'bad');
   res.innerHTML = '';
   const seal = document.createElement('span'); seal.className = 'seal'; seal.setAttribute('aria-hidden', 'true'); seal.textContent = r.valid ? '✓' : '✕';
@@ -60,10 +61,18 @@ $('go').onclick = async () => {
   res.append(seal, body);
   if (r.valid) {
     const add = (k, v) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; facts.append(dt, dd); };
-    add('Taken', new Date(r.claim.captured_at).toLocaleString());
+    add('Trust level', `Level ${L.level} of 3`);
+    add('Taken', new Date(r.claim.captured_at).toLocaleString() + ' (device clock)');
+    add('Time-stamp', L.level2.valid ? `${L.level2.time.toLocaleString()}, ${L.level2.tsa}` : L.level2.reason);
+    add('Hardware', L.level3.valid ? 'Genuine phone hardware, Provena app' : L.level3.reason);
+    for (const c of L.level3.checks || []) add(c.ok ? '✓ check' : '✕ check', c.name + (c.detail ? ` (${c.detail})` : ''));
     add('Area', r.claim.place ? `${r.claim.place.lat}, ${r.claim.place.lon}` : 'not given');
     add('Key', r.claim.key_id);
     facts.hidden = false;
+    const chips = document.createElement('div'); chips.className = 'trust';
+    [['L1 · unchanged', true], ['L2 · time-stamped', L.level2.valid], ['L3 · real hardware', L.level3.valid]]
+      .forEach(([t, on]) => { const c = document.createElement('span'); c.className = 'chip' + (on ? ' on' : ''); c.textContent = t; chips.append(c); });
+    facts.after(chips);
   }
 };
 </script>

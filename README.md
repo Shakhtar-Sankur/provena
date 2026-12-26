@@ -16,10 +16,10 @@ cropped or AI-generated images cannot carry a valid proof.
 | Signing and checking core (`src/provena.js`), same code in browsers and Node | done |
 | Device key: ECDSA P-256, private half non-extractable, kept on the device | done |
 | Camera web app and check page | done, tested end to end in Chromium |
-| Attack tests (`test/attacks.test.mjs`) | 17 of 17 pass |
-| Server time-stamp (proves a photo existed by a given time, so it cannot be back-dated) | next |
+| Tests (`test/`) | 35 of 35 pass: 17 photo-proof attacks, 6 time-stamp tests, 12 attestation tests |
+| Level 2: RFC 3161 time-stamp from an independent authority (DigiCert), requested by the Android app, checked anywhere offline (`src/timestamp.js`) | done; tested on real DigiCert tokens and live in CI |
 | Android app (`android/`): CameraX capture, key in Android Keystore (StrongBox where available), attestation chain in each proof | done; built and tested in CI on an Android 14 emulator |
-| Checking attestation chains against Google's root (level 3) | next |
+| Level 3: Android key attestation checked against Google's attestation roots (`src/attestation.js`): hardware security level, key origin, app package, verified boot and lock state, and that the attested key signed the photo | done; tested on real phone chains and synthetic chains |
 | iPhone app (Apple App Attest) | later |
 | Content Credentials (C2PA) output, and accepting C2PA photos from phones that already sign | next |
 | Feed, accounts, business checking service | later |
@@ -32,11 +32,19 @@ claims more.
 | level | what it proves | how |
 |---|---|---|
 | 1. Signed on a device (this phase) | the photo is unchanged since this device key signed it, with the time and area the device stated | device key in the browser |
-| 2. Time-stamped | the photo existed no later than the server's time stamp | server counter-signs the fingerprint on upload |
-| 3. Real camera | the key lives in the phone's secure hardware and was used by the genuine Provena app | hardware attestation |
+| 2. Time-stamped | the proof existed no later than an independent authority's time, within 10 minutes of the stated capture time | RFC 3161 token from DigiCert over the proof's signature, chained to DigiCert Trusted Root G4 |
+| 3. Real hardware | the photo key was generated inside the phone's secure hardware (TEE or StrongBox) by the Provena app, on a phone with verified boot and a locked bootloader | Android key attestation chained to Google's attestation root |
 
 At level 1 a determined person could sign a picture of a screen, or feed a fake camera stream, and
-could set the device clock. Levels 2 and 3 close those gaps. A valid proof never shows that the scene
+could set the device clock. Level 2 closes the clock gap. Level 3 shows the key lives in genuine
+hardware inside the genuine app on an unmodified phone, which makes a fake camera stream far harder;
+it still cannot stop someone photographing a screen with a real phone.
+
+How the checks are pinned (`src/trust.js`): trust anchors are the SHA-256 of each root's public key, not a
+certificate, so re-issued roots keep working. Google's post-quantum attestation root (ML-DSA, 2026) cannot be
+verified with browser cryptography yet. Until a release signing key exists, the app's signing digest is shown
+but not enforced; the package name is enforced. The attestation challenge is not yet issued by a server, so
+it does not prove freshness on its own; the Level 2 time-stamp provides the time. A valid proof never shows that the scene
 itself is true: a real photo of a staged scene is still a real photo.
 
 ## Android
@@ -49,7 +57,8 @@ itself is true: a real photo of a staged scene is still a real photo.
    attestation chain) is pulled off the emulator and must pass the same JavaScript checker.
 
 Proofs from the Android app use the same `provena/0.1` format, so the web check page verifies them. The attestation
-chain rides along as an extra `attestation` field; checking it against Google's root is the next step (level 3).
+chain rides along as an extra `attestation` field and the time-stamp as `timestamp`. The emulator's attestation
+chain is not rooted at Google, so CI requires level 2 there; level 3 needs a real phone.
 
 ## Proof format (`provena/0.1`)
 

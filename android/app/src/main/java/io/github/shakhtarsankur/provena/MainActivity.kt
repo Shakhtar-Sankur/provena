@@ -78,13 +78,17 @@ class MainActivity : AppCompatActivity() {
                 try {
                     key.ensure()
                     val signed = Proof.sign(jpeg, key.privateKey, key.publicKey, capturedAt, null, key.attestation)
+                    // Level 2: an independent time-stamp over the signature (skipped when offline)
+                    val token = TimeStamp.fetch(java.util.Base64.getUrlDecoder().decode(signed.signature))
+                    val proofJson = if (token != null) TimeStamp.withTimestamp(signed.json, token) else signed.json
                     val dir = File(getExternalFilesDir("Pictures"), "Provena").apply { mkdirs() }
                     val stamp = capturedAt.toString().replace(":", "-").replace(".", "-")
                     val photo = File(dir, "provena-$stamp.jpg").apply { writeBytes(jpeg) }
-                    val proof = File(dir, "provena-$stamp.jpg.proof.json").apply { writeText(signed.json) }
+                    val proof = File(dir, "provena-$stamp.jpg.proof.json").apply { writeText(proofJson) }
                     lastFiles = listOf(photo, proof)
                     runOnUiThread {
-                        status.text = getString(R.string.sealed, if (key.strongBox) "StrongBox" else "secure hardware")
+                        status.text = getString(R.string.sealed, if (key.strongBox) "StrongBox" else "secure hardware") +
+                            if (token != null) " " + getString(R.string.stamped) else " " + getString(R.string.not_stamped)
                         share.isEnabled = true; shutter.isEnabled = true
                     }
                 } catch (e: Exception) {
