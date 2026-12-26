@@ -4,56 +4,60 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070a12">
-<title>Provena camera</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Provena</title>
 <meta name="description" content="Take a photo that carries proof it has not been changed.">
 <link rel="stylesheet" href="app.css">
 </head>
-<body>
-<main>
-  <header>
-    <a class="brand" href="./"><span class="mark" aria-hidden="true"></span><b class="name">Prove<em>na</em></b></a>
-    <nav><a href="./" aria-current="page">Camera</a><a href="check.html">Check</a></nav>
-  </header>
+<body class="app">
+<header class="appbar">
+  <a class="brand" href="./"><span class="mark" aria-hidden="true"></span><b class="name">Prove<em>na</em></b></a>
+  <span class="level" title="Trust level of photos taken here">Level 1</span>
+</header>
 
-  <div class="eyebrow">Proof at capture</div>
-  <h1>Take a photo the world can trust</h1>
-  <p class="lead">Your phone seals the photo the instant you take it. Change one pixel later and the seal breaks.</p>
+<main class="stage">
+  <div class="viewfinder">
+    <video id="view" playsinline muted autoplay></video>
+    <img id="shot" class="shot" alt="The photo you took" hidden>
+    <div id="idle" class="idle">Seal every photo<br>at the moment you take it</div>
+    <div id="frame" hidden><div class="corners"></div><div class="scan"></div><div class="live">LIVE</div></div>
+  </div>
 
-  <section class="card">
-    <div class="viewfinder">
-      <video id="view" playsinline muted autoplay></video>
-      <img id="shot" class="shot" alt="The photo you took" hidden>
-      <div id="idle" class="idle">CAMERA OFF<br>Tap “Start camera” to begin</div>
-      <div id="frame" hidden><div class="corners"></div><div class="scan"></div><div class="live">LIVE</div></div>
-    </div>
-    <div class="row">
+  <div class="controls">
+    <label class="toggle left"><input type="checkbox" id="useplace"> Area</label>
+    <div>
       <button id="start" class="primary">Start camera</button>
       <button id="snap" class="shutter" aria-label="Take photo" hidden></button>
-      <button id="again" hidden>Take another</button>
     </div>
-    <div class="row">
-      <label class="check"><input type="checkbox" id="useplace"> Add my area (rounded to about 1 km)</label>
-    </div>
-    <div id="out" hidden>
-      <div class="status good"><span class="seal" aria-hidden="true">✓</span><div>Sealed on this device<small id="when"></small></div></div>
-      <div class="row">
-        <a id="dlphoto" class="btn primary" download>Save photo</a>
-        <a id="dlproof" class="btn" download>Save proof</a>
-      </div>
-      <dl id="facts"></dl>
-      <div class="trust" aria-label="Trust level">
-        <span class="chip on">L1 · signed on device</span><span class="chip">L2 · time-stamped</span><span class="chip">L3 · real camera</span>
-      </div>
-    </div>
-    <div id="err" class="status bad" hidden></div>
-  </section>
+    <span class="right"></span>
+  </div>
 
-  <footer>
-    This version proves a photo is unchanged since this device sealed it, at the stated time.
-    Proof that it came from a real camera (level 3) arrives with the phone app.
-    <a href="check.html">Check a photo →</a>
-  </footer>
+  <div id="err" class="status bad" hidden></div>
+
+  <details class="about">
+    <summary>What a seal proves</summary>
+    <p>The photo is unchanged since this phone sealed it, at the time shown. Change one pixel and the seal breaks.
+    Your area is rounded to about 1 km. Proof that the photo came from a real camera (level 3) arrives with the phone app.</p>
+  </details>
 </main>
+
+<section id="out" class="sheet" hidden>
+  <div class="status good"><span class="seal" aria-hidden="true">✓</span><div>Sealed<small id="when"></small></div></div>
+  <div class="row">
+    <a id="dlphoto" class="btn primary" download>Save photo</a>
+    <a id="dlproof" class="btn" download>Save proof</a>
+    <button id="again" hidden>Retake</button>
+  </div>
+  <dl id="facts"></dl>
+  <div class="trust" aria-label="Trust level">
+    <span class="chip on">L1 · device</span><span class="chip">L2 · time-stamp</span><span class="chip">L3 · camera</span>
+  </div>
+</section>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="./" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Camera</a>
+  <a href="check.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Check</a>
+</nav>
 
 <script type="module">
 import { createDeviceKey, signPhoto, coarsePlace } from './src/provena.js';
@@ -90,7 +94,7 @@ $('start').onclick = async () => {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } }, audio: false });
     $('view').srcObject = stream;
     $('start').hidden = true; $('snap').hidden = false; live(true);
-  } catch (e) { fail('The camera could not be opened. Allow camera access and try again.'); }
+  } catch (e) { fail('Camera blocked. Allow camera access and try again.'); }
 };
 
 function place() {
@@ -119,11 +123,11 @@ $('snap').onclick = async () => {
     $('when').textContent = capturedAt.toLocaleString();
     $('facts').innerHTML = '';
     const add = (k, val) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = val; $('facts').append(dt, dd); };
-    add('Device key', proof.key_id.slice(0, 20) + '…');
-    add('Fingerprint', proof.image_sha256.slice(0, 20) + '…');
-    add('Area', where ? `${where.lat}, ${where.lon}` : 'not added');
+    add('Key', proof.key_id.slice(0, 20) + '…');
+    add('Print', proof.image_sha256.slice(0, 20) + '…');
+    add('Area', where ? `${where.lat}, ${where.lon}` : 'off');
     $('out').hidden = false; $('snap').hidden = true; $('again').hidden = false;
-  } catch (e) { fail('The photo could not be sealed: ' + e.message); }
+  } catch (e) { fail('Could not seal the photo: ' + e.message); }
 };
 
 $('again').onclick = () => {

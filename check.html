@@ -4,34 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070a12">
-<title>Check a photo</title>
+<title>Provena · Check</title>
 <meta name="description" content="Check whether a photo is unchanged since it was signed. Runs in your browser; nothing is uploaded.">
 <link rel="stylesheet" href="app.css">
 </head>
-<body>
-<main>
-  <header>
-    <a class="brand" href="./"><span class="mark" aria-hidden="true"></span><b class="name">Prove<em>na</em></b></a>
-    <nav><a href="./">Camera</a><a href="check.html" aria-current="page">Check</a></nav>
-  </header>
+<body class="app">
+<header class="appbar">
+  <a class="brand" href="./"><span class="mark" aria-hidden="true"></span><b class="name">Prove<em>na</em></b></a>
+  <span class="title">Check</span>
+</header>
 
-  <div class="eyebrow">Verify in your browser</div>
-  <h1>Is this photo untouched?</h1>
-  <p class="lead">Choose the photo and its proof file. The check runs in your browser; nothing is uploaded.</p>
+<main>
+  <h1>Is it untouched?</h1>
+  <p class="sub">Checked on your phone. Nothing is uploaded.</p>
 
   <section class="card">
-    <div class="drop"><strong>1 · Photo</strong>the image file<input type="file" id="photo" accept="image/*"></div>
-    <div class="drop" style="margin-top:10px"><strong>2 · Proof</strong>the .proof.json file<input type="file" id="proof" accept=".json,application/json"></div>
+    <div class="drop"><strong>Photo</strong><input type="file" id="photo" accept="image/*"></div>
+    <div class="drop" style="margin-top:10px"><strong>Proof</strong><input type="file" id="proof" accept=".json,application/json"></div>
     <div class="row"><button id="go" class="primary" disabled>Check</button></div>
     <div id="result" hidden></div>
     <dl id="facts" hidden></dl>
   </section>
 
-  <footer>
-    A valid result means the photo is byte-for-byte what the device signed, at the time and area it states.
-    It does not by itself prove the scene is real or that the signing device was a real camera.
-  </footer>
+  <details class="about">
+    <summary>What a valid result means</summary>
+    <p>The photo is byte-for-byte what the device sealed, at the time and area it states.
+    It does not by itself prove the scene is real, or that the device was a real camera.</p>
+  </details>
 </main>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Camera</a>
+  <a href="check.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Check</a>
+</nav>
 
 <script type="module">
 import { verifyPhoto } from './src/provena.js';
@@ -50,14 +55,14 @@ $('go').onclick = async () => {
   res.className = 'status ' + (r.valid ? 'good' : 'bad');
   res.innerHTML = '';
   const seal = document.createElement('span'); seal.className = 'seal'; seal.setAttribute('aria-hidden', 'true'); seal.textContent = r.valid ? '✓' : '✕';
-  const body = document.createElement('div'); body.textContent = r.valid ? 'Valid proof' : 'Not valid';
+  const body = document.createElement('div'); body.textContent = r.valid ? 'Untouched' : 'Not valid';
   const small = document.createElement('small'); small.textContent = r.reason; body.append(small);
   res.append(seal, body);
   if (r.valid) {
     const add = (k, v) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; facts.append(dt, dd); };
     add('Taken', new Date(r.claim.captured_at).toLocaleString());
     add('Area', r.claim.place ? `${r.claim.place.lat}, ${r.claim.place.lon}` : 'not given');
-    add('Device key', r.claim.key_id);
+    add('Key', r.claim.key_id);
     facts.hidden = false;
   }
 };
