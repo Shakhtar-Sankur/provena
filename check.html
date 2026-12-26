@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a12">
 <title>Check a photo</title>
 <meta name="description" content="Check whether a photo is unchanged since it was signed. Runs in your browser; nothing is uploaded.">
 <link rel="stylesheet" href="app.css">
@@ -10,16 +11,17 @@
 <body>
 <main>
   <header>
-    <a class="brand" href="./">Prove<span>na</span></a>
-    <nav><a href="./">Camera</a><a href="check.html" aria-current="page">Check a photo</a></nav>
+    <a class="brand" href="./"><span class="mark" aria-hidden="true"></span><b class="name">Prove<em>na</em></b></a>
+    <nav><a href="./">Camera</a><a href="check.html" aria-current="page">Check</a></nav>
   </header>
 
-  <h1>Check a photo</h1>
+  <div class="eyebrow">Verify in your browser</div>
+  <h1>Is this photo untouched?</h1>
   <p class="lead">Choose the photo and its proof file. The check runs in your browser; nothing is uploaded.</p>
 
   <section class="card">
-    <div class="drop">Photo<input type="file" id="photo" accept="image/*"></div>
-    <div class="drop" style="margin-top:10px">Proof file (.proof.json)<input type="file" id="proof" accept=".json,application/json"></div>
+    <div class="drop"><strong>1 · Photo</strong>the image file<input type="file" id="photo" accept="image/*"></div>
+    <div class="drop" style="margin-top:10px"><strong>2 · Proof</strong>the .proof.json file<input type="file" id="proof" accept=".json,application/json"></div>
     <div class="row"><button id="go" class="primary" disabled>Check</button></div>
     <div id="result" hidden></div>
     <dl id="facts" hidden></dl>
@@ -46,8 +48,11 @@ $('go').onclick = async () => {
   const bytes = new Uint8Array(await $('photo').files[0].arrayBuffer());
   const r = await verifyPhoto(bytes, proof);
   res.className = 'status ' + (r.valid ? 'good' : 'bad');
-  res.textContent = r.valid ? 'Valid proof' : 'Not valid';
-  const small = document.createElement('small'); small.textContent = r.reason; res.append(small);
+  res.innerHTML = '';
+  const seal = document.createElement('span'); seal.className = 'seal'; seal.setAttribute('aria-hidden', 'true'); seal.textContent = r.valid ? '✓' : '✕';
+  const body = document.createElement('div'); body.textContent = r.valid ? 'Valid proof' : 'Not valid';
+  const small = document.createElement('small'); small.textContent = r.reason; body.append(small);
+  res.append(seal, body);
   if (r.valid) {
     const add = (k, v) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; facts.append(dt, dd); };
     add('Taken', new Date(r.claim.captured_at).toLocaleString());
