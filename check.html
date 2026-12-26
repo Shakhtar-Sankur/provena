@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check a photo</title>
+<meta name="description" content="Check whether a photo is unchanged since it was signed. Runs in your browser; nothing is uploaded.">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <header>
+    <a class="brand" href="./">Prove<span>na</span></a>
+    <nav><a href="./">Camera</a><a href="check.html" aria-current="page">Check a photo</a></nav>
+  </header>
+
+  <h1>Check a photo</h1>
+  <p class="lead">Choose the photo and its proof file. The check runs in your browser; nothing is uploaded.</p>
+
+  <section class="card">
+    <div class="drop">Photo<input type="file" id="photo" accept="image/*"></div>
+    <div class="drop" style="margin-top:10px">Proof file (.proof.json)<input type="file" id="proof" accept=".json,application/json"></div>
+    <div class="row"><button id="go" class="primary" disabled>Check</button></div>
+    <div id="result" hidden></div>
+    <dl id="facts" hidden></dl>
+  </section>
+
+  <footer>
+    A valid result means the photo is byte-for-byte what the device signed, at the time and area it states.
+    It does not by itself prove the scene is real or that the signing device was a real camera.
+  </footer>
+</main>
+
+<script type="module">
+import { verifyPhoto } from './src/provena.js';
+const $ = id => document.getElementById(id);
+const ready = () => { $('go').disabled = !($('photo').files.length && $('proof').files.length); };
+$('photo').onchange = ready; $('proof').onchange = ready;
+
+$('go').onclick = async () => {
+  const res = $('result'), facts = $('facts');
+  res.hidden = false; facts.hidden = true; facts.innerHTML = '';
+  let proof;
+  try { proof = JSON.parse(await $('proof').files[0].text()); }
+  catch { res.className = 'status bad'; res.textContent = 'The proof file is not valid JSON.'; return; }
+  const bytes = new Uint8Array(await $('photo').files[0].arrayBuffer());
+  const r = await verifyPhoto(bytes, proof);
+  res.className = 'status ' + (r.valid ? 'good' : 'bad');
+  res.textContent = r.valid ? 'Valid proof' : 'Not valid';
+  const small = document.createElement('small'); small.textContent = r.reason; res.append(small);
+  if (r.valid) {
+    const add = (k, v) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; facts.append(dt, dd); };
+    add('Taken', new Date(r.claim.captured_at).toLocaleString());
+    add('Area', r.claim.place ? `${r.claim.place.lat}, ${r.claim.place.lon}` : 'not given');
+    add('Device key', r.claim.key_id);
+    facts.hidden = false;
+  }
+};
+</script>
+</body>
+</html>

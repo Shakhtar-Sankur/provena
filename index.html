@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provena camera</title>
+<meta name="description" content="Take a photo that carries proof it has not been changed.">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <header>
+    <a class="brand" href="./">Prove<span>na</span></a>
+    <nav><a href="./" aria-current="page">Camera</a><a href="check.html">Check a photo</a></nav>
+  </header>
+
+  <h1>Take a photo with proof</h1>
+  <p class="lead">Your phone signs the photo the moment you take it. Any later change, even one pixel, breaks the proof.</p>
+
+  <section class="card">
+    <video id="view" playsinline muted autoplay></video>
+    <img id="shot" class="shot" alt="The photo you took" hidden>
+    <div class="row">
+      <button id="start" class="primary">Start camera</button>
+      <button id="snap" class="primary" hidden>Take photo</button>
+      <button id="again" hidden>Take another</button>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="useplace"> Add my area (rounded to about 1 km)</label>
+    </div>
+    <div id="out" hidden>
+      <div class="status good">Signed on this device<small id="when"></small></div>
+      <div class="row">
+        <a id="dlphoto" class="btn primary" download>Save photo</a>
+        <a id="dlproof" class="btn" download>Save proof</a>
+      </div>
+      <dl id="facts"></dl>
+    </div>
+    <div id="err" class="status bad" hidden></div>
+  </section>
+
+  <footer>
+    This version proves a photo is unchanged since this device signed it, at the stated time.
+    It cannot yet prove the picture came from a real camera rather than a screen or a fake camera feed;
+    that needs the hardware check in the coming phone app. <a href="check.html">Check a photo</a>.
+  </footer>
+</main>
+
+<script type="module">
+import { createDeviceKey, signPhoto, coarsePlace } from './src/provena.js';
+
+const $ = id => document.getElementById(id);
+let stream = null;
+
+// The device key lives in this browser's IndexedDB. Its private half is non-extractable:
+// the page can sign with it but can never read it out.
+function db() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('provena', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('keys');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function deviceKey() {
+  const d = await db();
+  const get = k => new Promise(res => { const t = d.transaction('keys').objectStore('keys').get(k); t.onsuccess = () => res(t.result); t.onerror = () => res(null); });
+  let dev = await get('device');
+  if (!dev) {
+    dev = await createDeviceKey();
+    await new Promise((res, rej) => { const t = d.transaction('keys', 'readwrite'); t.objectStore('keys').put(dev, 'device'); t.oncomplete = res; t.onerror = () => rej(t.error); });
+  }
+  return dev;
+}
+
+function fail(msg) { $('err').textContent = msg; $('err').hidden = false; }
+
+$('start').onclick = async () => {
+  $('err').hidden = true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } }, audio: false });
+    $('view').srcObject = stream;
+    $('start').hidden = true; $('snap').hidden = false;
+  } catch (e) { fail('The camera could not be opened. Allow camera access and try again.'); }
+};
+
+function place() {
+  if (!$('useplace').checked || !navigator.geolocation) return Promise.resolve(null);
+  return new Promise(res => navigator.geolocation.getCurrentPosition(
+    p => res(coarsePlace(p.coords.latitude, p.coords.longitude)), () => res(null), { timeout: 8000, maximumAge: 60000 }));
+}
+
+$('snap').onclick = async () => {
+  try {
+    const v = $('view');
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const capturedAt = new Date();
+    const [dev, where] = await Promise.all([deviceKey(), place()]);
+    const proof = await signPhoto(bytes, dev, { capturedAt, place: where });
+    const stamp = capturedAt.toISOString().replace(/[:.]/g, '-');
+    const photoUrl = URL.createObjectURL(blob);
+    $('shot').src = photoUrl; $('shot').hidden = false; v.hidden = true;
+    $('dlphoto').href = photoUrl; $('dlphoto').download = `provena-${stamp}.jpg`;
+    $('dlproof').href = URL.createObjectURL(new Blob([JSON.stringify(proof, null, 2)], { type: 'application/json' }));
+    $('dlproof').download = `provena-${stamp}.jpg.proof.json`;
+    $('when').textContent = capturedAt.toLocaleString();
+    $('facts').innerHTML = '';
+    const add = (k, val) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = val; $('facts').append(dt, dd); };
+    add('Device key', proof.key_id.slice(0, 16) + '…');
+    add('Image fingerprint', proof.image_sha256.slice(0, 16) + '…');
+    add('Area', where ? `${where.lat}, ${where.lon}` : 'not added');
+    $('out').hidden = false; $('snap').hidden = true; $('again').hidden = false;
+  } catch (e) { fail('The photo could not be signed: ' + e.message); }
+};
+
+$('again').onclick = () => {
+  $('shot').hidden = true; $('view').hidden = false; $('out').hidden = true;
+  $('snap').hidden = false; $('again').hidden = true;
+};
+</script>
+</body>
+</html>
