@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Provena" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#070A12</item>
+        <item name="android:statusBarColor">#070A12</item>
+        <item name="android:navigationBarColor">#070A12</item>
+        <item name="colorAccent">#6EE7FF</item>
+    </style>
+</resources>
