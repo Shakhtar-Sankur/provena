@@ -61,6 +61,7 @@
 
 <script type="module">
 import { createDeviceKey, signPhoto, coarsePlace } from './src/provena.js';
+import { makeDeviceChain, embedC2pa } from './src/c2pa.js';
 
 const $ = id => document.getElementById(id);
 let stream = null;
@@ -78,10 +79,10 @@ async function deviceKey() {
   const d = await db();
   const get = k => new Promise(res => { const t = d.transaction('keys').objectStore('keys').get(k); t.onsuccess = () => res(t.result); t.onerror = () => res(null); });
   let dev = await get('device');
-  if (!dev) {
-    dev = await createDeviceKey();
-    await new Promise((res, rej) => { const t = d.transaction('keys', 'readwrite'); t.objectStore('keys').put(dev, 'device'); t.oncomplete = res; t.onerror = () => rej(t.error); });
-  }
+  const put = v => new Promise((res, rej) => { const t = d.transaction('keys', 'readwrite'); t.objectStore('keys').put(v, 'device'); t.oncomplete = res; t.onerror = () => rej(t.error); });
+  if (!dev) { dev = await createDeviceKey(); await put(dev); }
+  // Certificate chain for Content Credentials (C2PA): made once, its one-time issuer key is discarded.
+  if (!dev.chain) { dev.chain = await makeDeviceChain(dev); await put(dev); }
   return dev;
 }
 
@@ -115,7 +116,9 @@ $('snap').onclick = async () => {
     const [dev, where] = await Promise.all([deviceKey(), place()]);
     const proof = await signPhoto(bytes, dev, { capturedAt, place: where });
     const stamp = capturedAt.toISOString().replace(/[:.]/g, '-');
-    const photoUrl = URL.createObjectURL(blob);
+    // The saved photo carries Content Credentials (C2PA) with the proof inside, signed by the same device key.
+    const sealed = await embedC2pa(bytes, proof, dev, dev.chain, { title: `provena-${stamp}.jpg` });
+    const photoUrl = URL.createObjectURL(new Blob([sealed], { type: 'image/jpeg' }));
     $('shot').src = photoUrl; $('shot').hidden = false; v.hidden = true; live(false);
     $('dlphoto').href = photoUrl; $('dlphoto').download = `provena-${stamp}.jpg`;
     $('dlproof').href = URL.createObjectURL(new Blob([JSON.stringify(proof, null, 2)], { type: 'application/json' }));
@@ -126,6 +129,7 @@ $('snap').onclick = async () => {
     add('Key', proof.key_id.slice(0, 20) + '…');
     add('Print', proof.image_sha256.slice(0, 20) + '…');
     add('Area', where ? `${where.lat}, ${where.lon}` : 'off');
+    add('Credentials', 'C2PA, inside the photo');
     $('out').hidden = false; $('snap').hidden = true; $('again').hidden = false;
   } catch (e) { fail('Could not seal the photo: ' + e.message); }
 };

@@ -20,7 +20,7 @@
 
   <section class="card">
     <div class="drop"><strong>Photo</strong><input type="file" id="photo" accept="image/*"></div>
-    <div class="drop" style="margin-top:10px"><strong>Proof</strong><input type="file" id="proof" accept=".json,application/json"></div>
+    <div class="drop" style="margin-top:10px"><strong>Proof</strong> <small>(not needed if the photo has Content Credentials)</small><input type="file" id="proof" accept=".json,application/json"></div>
     <div class="row"><button id="go" class="primary" disabled>Check</button></div>
     <div id="result" hidden></div>
     <dl id="facts" hidden></dl>
@@ -40,17 +40,27 @@
 
 <script type="module">
 import { checkLevels } from './src/levels.js';
+import { readC2pa } from './src/c2pa.js';
 const $ = id => document.getElementById(id);
-const ready = () => { $('go').disabled = !($('photo').files.length && $('proof').files.length); };
+const ready = () => { $('go').disabled = !$('photo').files.length; };
 $('photo').onchange = ready; $('proof').onchange = ready;
 
 $('go').onclick = async () => {
   const res = $('result'), facts = $('facts');
   res.hidden = false; facts.hidden = true; facts.innerHTML = '';
-  let proof;
-  try { proof = JSON.parse(await $('proof').files[0].text()); }
-  catch { res.className = 'status bad'; res.textContent = 'The proof file is not valid JSON.'; return; }
-  const bytes = new Uint8Array(await $('photo').files[0].arrayBuffer());
+  const stop = msg => { res.className = 'status bad'; res.textContent = msg; };
+  let bytes = new Uint8Array(await $('photo').files[0].arrayBuffer());
+  // Content Credentials (C2PA) inside the photo: check the manifest, take the proof from it, and verify the
+  // proof against the photo with the manifest removed (the exact bytes the device sealed).
+  const c2 = await readC2pa(bytes);
+  if (c2.found && !c2.ok) return stop('Content Credentials broken: ' + c2.reason);
+  if (c2.found) bytes = c2.original;
+  let proof = c2.found ? c2.proof : null;
+  if ($('proof').files.length) {
+    try { proof = JSON.parse(await $('proof').files[0].text()); }
+    catch { return stop('The proof file is not valid JSON.'); }
+  }
+  if (!proof) return stop('This photo has no Content Credentials. Add its proof file.');
   const L = await checkLevels(bytes, proof);
   const r = L.level1;
   res.className = 'status ' + (r.valid ? 'good' : 'bad');
@@ -66,6 +76,7 @@ $('go').onclick = async () => {
     add('Time-stamp', L.level2.valid ? `${L.level2.time.toLocaleString()}, ${L.level2.tsa}` : L.level2.reason);
     add('Hardware', L.level3.valid ? 'Genuine phone hardware, Provena app' : L.level3.reason);
     for (const c of L.level3.checks || []) add(c.ok ? '✓ check' : '✕ check', c.name + (c.detail ? ` (${c.detail})` : ''));
+    add('Credentials', c2.found ? 'C2PA, intact, signed by the same key' : 'none (separate proof file)');
     add('Area', r.claim.place ? `${r.claim.place.lat}, ${r.claim.place.lon}` : 'not given');
     add('Key', r.claim.key_id);
     facts.hidden = false;

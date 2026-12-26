@@ -16,12 +16,13 @@ cropped or AI-generated images cannot carry a valid proof.
 | Signing and checking core (`src/provena.js`), same code in browsers and Node | done |
 | Device key: ECDSA P-256, private half non-extractable, kept on the device | done |
 | Camera web app and check page | done, tested end to end in Chromium |
-| Tests (`test/`) | 35 of 35 pass: 17 photo-proof attacks, 6 time-stamp tests, 12 attestation tests |
+| Tests (`test/`) | 44 of 44 pass: 17 photo-proof attacks, 6 time-stamp tests, 12 attestation tests, 9 C2PA tests |
 | Level 2: RFC 3161 time-stamp from an independent authority (DigiCert), requested by the Android app, checked anywhere offline (`src/timestamp.js`) | done; tested on real DigiCert tokens and live in CI |
 | Android app (`android/`): CameraX capture, key in Android Keystore (StrongBox where available), attestation chain in each proof | done; built and tested in CI on an Android 14 emulator |
 | Level 3: Android key attestation checked against Google's attestation roots (`src/attestation.js`): hardware security level, key origin, app package, verified boot and lock state, and that the attested key signed the photo | done; tested on real phone chains and synthetic chains |
 | iPhone app (Apple App Attest) | later |
-| Content Credentials (C2PA) output, and accepting C2PA photos from phones that already sign | next |
+| Content Credentials (C2PA): every photo from the web app carries a C2PA manifest with the proof inside, signed by the same device key (`src/c2pa.js`); the check page accepts the photo alone | done; validated by the official C2PA library (c2pa-python, Content Authenticity Initiative) in CI and in a browser end-to-end test |
+| C2PA from the Android app, and accepting C2PA photos from phones that already sign | next |
 | Feed, accounts, business checking service | later |
 
 ## Trust levels
@@ -46,6 +47,29 @@ verified with browser cryptography yet. Until a release signing key exists, the 
 but not enforced; the package name is enforced. The attestation challenge is not yet issued by a server, so
 it does not prove freshness on its own; the Level 2 time-stamp provides the time. A valid proof never shows that the scene
 itself is true: a real photo of a staged scene is still a real photo.
+
+## Content Credentials (C2PA)
+
+Photos saved by the web app carry a [C2PA](https://c2pa.org/) manifest, the industry standard used by
+Adobe, Google, Microsoft, Sony, the BBC and others, so any C2PA reader can open them. The manifest is written by
+Provena's own code (`src/c2pa.js`, no library) and holds:
+
+- `c2pa.actions.v2`: the photo was created by digital capture, with the capture time;
+- `c2pa.hash.data`: SHA-256 of the image (the manifest's own segment excluded);
+- `io.github.shakhtarsankur.provena.proof`: the full Provena proof.
+
+The claim is signed with COSE_Sign1 (ES256) by the same device key that signed the Provena proof. Removing the
+manifest segment gives back exactly the bytes the proof covers, so the check page needs only the photo.
+
+The official C2PA library reports Provena photos as **valid**: claim signature validated, image hash and every
+assertion hash matching. It also reports the signer as **untrusted**, and that is correct: C2PA needs an X.509
+certificate, which the browser makes for the device key itself (issued by a one-time key that is discarded at
+once). Only a certificate authority on the C2PA trust list can make a signer "trusted"; Provena's own levels
+(time-stamp, hardware attestation) are what carry the trust here.
+
+Checked in CI: `node tools/c2pa-sample.mjs in.jpg out.jpg` writes a sealed photo and `python3 tools/c2pa_check.py
+out.jpg` validates it with c2pa-python. The tests also catch a changed image byte, an edited embedded proof, a
+manifest moved onto another photo, a manifest signed by another key, and an edited signed claim.
 
 ## Android
 
@@ -84,7 +108,7 @@ A JSON file saved next to the photo (`photo.jpg.proof.json`):
 
 One changed byte in the image · a cropped image · a back-dated time · a moved or added place · a proof
 copied onto another image · an attacker's signature presented under someone else's key · a swapped public
-key · a damaged or truncated signature · missing fields, unknown formats and invalid dates. The tests also
+key · a damaged or truncated signature · missing fields, unknown formats and invalid dates · for C2PA photos: a changed image byte, an edited embedded proof, a manifest moved onto another photo, a manifest signed by another key, an edited signed claim. The tests also
 check that the private key cannot be exported and that field order does not matter.
 
 ## Run it

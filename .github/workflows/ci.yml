@@ -19,6 +19,15 @@ jobs:
           node-version: 22
       - name: Attack tests
         run: npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: C2PA photo validated by the official C2PA library
+        run: |
+          pip install c2pa-python
+          mkdir -p build
+          node tools/c2pa-sample.mjs test/fixtures/plain.jpg build/c2pa.jpg
+          python tools/c2pa_check.py build/c2pa.jpg
 
   android-build:
     runs-on: ubuntu-latest
